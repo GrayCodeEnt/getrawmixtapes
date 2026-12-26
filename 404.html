@@ -473,6 +473,13 @@
   .how-step h3{margin:6px 0 4px;font-size:18px}
   .how-step p{margin:0;color:var(--muted);font-size:14.5px}
   .back-home{display:inline-flex;margin-bottom:6px}
+  .link-btn{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--orange-dark);cursor:pointer;text-decoration:underline}
+  @media (prefers-color-scheme: dark){ .link-btn{color:var(--orange)} }
+  .account-rows{display:grid;gap:8px;margin:0 0 4px;font-size:15px}
+  .account-rows div{display:flex;gap:10px;flex-wrap:wrap}
+  .account-rows dt{font-weight:700;min-width:130px}
+  .account-rows dd{margin:0}
+  .account-warn{border:1.5px solid var(--orange);border-radius:8px;padding:12px 16px;margin:12px 0 0;font-weight:600}
 </style>
 </head>
 <body>
@@ -893,7 +900,7 @@
           <div class="field" style="margin-bottom:12px"><label for="cPassword">Password *</label><input type="password" id="cPassword" placeholder="Create a password" autocomplete="new-password" /><span class="hint">At least 6 characters. You'll sign in with your @handle and this password.</span></div>
           <div class="field" style="margin-bottom:12px"><label for="cPassword2">Confirm password *</label><input type="password" id="cPassword2" placeholder="Type it again" autocomplete="new-password" /></div>
           <div class="field" style="margin-bottom:12px"><label for="cCity">City</label><input type="text" id="cCity" placeholder="e.g. Boston, MA" /></div>
-          <div class="field" style="margin-bottom:12px"><label for="cEmail">Email (optional)</label><input type="email" id="cEmail" placeholder="e.g. you@example.com" autocomplete="email" /><span class="hint">Private — never shown to anyone. Only used for Get Raw promotions if you tick the box below.</span></div>
+          <div class="field" style="margin-bottom:12px"><label for="cEmail">Email (optional, but recommended)</label><input type="email" id="cEmail" placeholder="e.g. you@example.com" autocomplete="email" /><span class="hint">Private — never shown to anyone. It's how you reset your password if you forget it, and only used for promotions if you tick the box below.</span></div>
           <div class="field" style="margin-bottom:16px"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" id="cPromo" style="margin-top:3px" /> Send me promotions from Get Raw</label></div>
           <button type="submit" class="btn btn-orange">Create Profile</button>
           <div class="form-msg" id="createMsg" role="status"></div>
@@ -902,13 +909,44 @@
           <h3 style="font-family:'Anton',sans-serif;font-size:21px;margin:0 0 4px;text-transform:uppercase">Sign in</h3>
           <p style="color:var(--muted);margin:0 0 16px;font-size:14.5px">Fan or artist — sign in with your @handle and the password you set on your profile. Artist accounts and passwords are created at upload.</p>
           <div class="field" style="margin-bottom:12px"><label for="sHandle">Your @handle *</label><input type="text" id="sHandle" placeholder="e.g. @marcusl" autocomplete="username" /></div>
-          <div class="field" style="margin-bottom:16px"><label for="sPassword">Password *</label><input type="password" id="sPassword" placeholder="Your password" autocomplete="current-password" /></div>
+          <div class="field" style="margin-bottom:8px"><label for="sPassword">Password *</label><input type="password" id="sPassword" placeholder="Your password" autocomplete="current-password" /></div>
+          <p style="margin:0 0 16px;font-size:14.5px"><button type="button" class="link-btn" data-show-pw="sPassword">Show password</button> · <a href="/forgot" data-nav="forgot" class="artist-link">Forgot password?</a></p>
           <button type="submit" class="btn btn-dark">Sign In</button>
           <div class="form-msg" id="signInMsg" role="status"></div>
         </form>
       </div>
     </div>
     <div id="profileSignedIn" hidden></div>
+  </section>
+
+  <!-- ============ PAGE: FORGOT PASSWORD ============ -->
+  <section id="forgot" class="page" data-page="forgot" aria-labelledby="forgot-h">
+    <div class="sec-head">
+      <h2 id="forgot-h">Forgot <span class="accent">Password</span></h2>
+      <p>Enter your @handle or the email on your account. If there's an email on file, we'll send you a link to set a new password.</p>
+    </div>
+    <form class="form-card" id="forgotForm" novalidate style="max-width:520px">
+      <div class="field" style="margin-bottom:16px"><label for="fIdentifier">Your @handle or email *</label><input type="text" id="fIdentifier" placeholder="e.g. @marcusl or you@example.com" autocomplete="username" /></div>
+      <button type="submit" class="btn btn-orange">Send Reset Link</button>
+      <div class="form-msg" id="forgotMsg" role="status"></div>
+      <p style="margin:16px 0 0;font-size:14.5px">Remembered it? <a href="/sign-in" data-nav="sign-in" class="artist-link">Sign in</a>. No email on your account? Email us at <a href="mailto:info@getrawmixtapes.com" class="artist-link">info@getrawmixtapes.com</a> and we'll help you get back in.</p>
+    </form>
+  </section>
+
+  <!-- ============ PAGE: RESET PASSWORD ============ -->
+  <section id="reset" class="page" data-page="reset" aria-labelledby="reset-h">
+    <div class="sec-head">
+      <h2 id="reset-h">Set a New <span class="accent">Password</span></h2>
+      <p>Pick a new password for your account. The link you came from works once.</p>
+    </div>
+    <form class="form-card" id="resetForm" novalidate style="max-width:520px">
+      <div class="field" style="margin-bottom:12px"><label for="rPassword">New password *</label><input type="password" id="rPassword" placeholder="At least 6 characters" autocomplete="new-password" /></div>
+      <div class="field" style="margin-bottom:8px"><label for="rPassword2">Type it again *</label><input type="password" id="rPassword2" placeholder="Same password again" autocomplete="new-password" /></div>
+      <p style="margin:0 0 16px;font-size:14.5px"><button type="button" class="link-btn" data-show-pw="rPassword">Show password</button></p>
+      <button type="submit" class="btn btn-orange">Set New Password</button>
+      <div class="form-msg" id="resetMsg" role="status"></div>
+      <p style="margin:16px 0 0;font-size:14.5px">Link expired? <a href="/forgot" data-nav="forgot" class="artist-link">Request a new one</a>.</p>
+    </form>
   </section>
 
   <!-- ============ PAGE: ADVERTISE ============ -->
@@ -1479,10 +1517,10 @@
   }
 
   /* ---------- Separate-page router — clean paths, no hash (unchanged) ---------- */
-  var PAGES = ["home","tapes","singles","featured","rankings","trenches","fans","upload","sign-in","advertise","artist","feature","tape"];
-  var PAGE_TO_PATH = {"home":"/","tapes":"/tapes","singles":"/singles","featured":"/featured","rankings":"/rankings","trenches":"/trenches","fans":"/fans","upload":"/upload","sign-in":"/sign-in","advertise":"/advertise","artist":"/artist","feature":"/feature","tape":"/tape"};
-  var PATH_TO_PAGE = {"/":"home","":"home","/home":"home","/tapes":"tapes","/singles":"singles","/featured":"featured","/rankings":"rankings","/trenches":"trenches","/fans":"fans","/upload":"upload","/sign-in":"sign-in","/signin":"sign-in","/profile":"sign-in","/advertise":"advertise"};
-  var PAGE_TITLES = {"home":"Get Raw Mixtapes — Artists Upload. Fans Stream Free.","tapes":"Get Raw Mixtapes — Tapes","singles":"Get Raw Mixtapes — Singles","featured":"Get Raw Mixtapes — Featured","rankings":"Get Raw Mixtapes — Rankings","trenches":"Get Raw Mixtapes — Trenches","fans":"Get Raw Mixtapes — Fans","upload":"Get Raw Mixtapes — Upload","sign-in":"Get Raw Mixtapes — Sign In","advertise":"Get Raw Mixtapes — Advertise","artist":"Get Raw Mixtapes — Artist Profile","feature":"Get Raw Mixtapes — Featured Artist","tape":"Get Raw Mixtapes — Tape","not-found":"Get Raw Mixtapes — Page Not Found"};
+  var PAGES = ["home","tapes","singles","featured","rankings","trenches","fans","upload","sign-in","forgot","reset","advertise","artist","feature","tape"];
+  var PAGE_TO_PATH = {"home":"/","tapes":"/tapes","singles":"/singles","featured":"/featured","rankings":"/rankings","trenches":"/trenches","fans":"/fans","upload":"/upload","sign-in":"/sign-in","forgot":"/forgot","reset":"/reset","advertise":"/advertise","artist":"/artist","feature":"/feature","tape":"/tape"};
+  var PATH_TO_PAGE = {"/":"home","":"home","/home":"home","/tapes":"tapes","/singles":"singles","/featured":"featured","/rankings":"rankings","/trenches":"trenches","/fans":"fans","/upload":"upload","/sign-in":"sign-in","/signin":"sign-in","/profile":"sign-in","/forgot":"forgot","/reset":"reset","/advertise":"advertise"};
+  var PAGE_TITLES = {"home":"Get Raw Mixtapes — Artists Upload. Fans Stream Free.","tapes":"Get Raw Mixtapes — Tapes","singles":"Get Raw Mixtapes — Singles","featured":"Get Raw Mixtapes — Featured","rankings":"Get Raw Mixtapes — Rankings","trenches":"Get Raw Mixtapes — Trenches","fans":"Get Raw Mixtapes — Fans","upload":"Get Raw Mixtapes — Upload","sign-in":"Get Raw Mixtapes — Sign In","forgot":"Get Raw Mixtapes — Forgot Password","reset":"Get Raw Mixtapes — Set a New Password","advertise":"Get Raw Mixtapes — Advertise","artist":"Get Raw Mixtapes — Artist Profile","feature":"Get Raw Mixtapes — Featured Artist","tape":"Get Raw Mixtapes — Tape","not-found":"Get Raw Mixtapes — Page Not Found"};
   var currentPage = "home";
   var currentArtistHandle = "";
   var currentFeatureHandle = "";
@@ -3474,6 +3512,46 @@
       toast("Signed in as "+handle);
     });
   });
+  // Show / hide password toggles (sign-in + reset pages).
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("[data-show-pw]") : null;
+    if(!b) return;
+    var inp = $(b.getAttribute("data-show-pw"));
+    if(!inp) return;
+    var show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    b.textContent = show ? "Hide password" : "Show password";
+  });
+  $("forgotForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var id = $("fIdentifier").value.trim();
+    if(!id){ showMsg("forgotMsg", false, "Enter your @handle or the email on your account."); return; }
+    api("/api/auth/forgot", { method:"POST", body: JSON.stringify({ identifier: id }) }).then(function(r){
+      if(!r){ showMsg("forgotMsg", false, "Couldn't reach the Get Raw server — try again in a bit."); return; }
+      // The server answers the same either way, so nobody can probe
+      // which accounts exist. Show its message as-is.
+      showMsg("forgotMsg", true, (r.data && r.data.message) || "If that account has an email on file, we sent a reset link to it. Check your inbox and your spam folder.");
+    });
+  });
+  $("resetForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var token = "";
+    try{ token = new URLSearchParams(window.location.search).get("token") || ""; }catch(e){}
+    if(!token){ showMsg("resetMsg", false, "This page needs the reset link from your email. Request a new one from the Forgot Password page."); return; }
+    var pw = $("rPassword").value, pw2 = $("rPassword2").value;
+    if(!pw || pw.length < 6){ showMsg("resetMsg", false, "Your new password needs at least 6 characters."); return; }
+    if(pw !== pw2){ showMsg("resetMsg", false, "The two passwords don't match — type the same password in both fields."); return; }
+    api("/api/auth/reset", { method:"POST", body: JSON.stringify({ token: token, password: pw }) }).then(function(r){
+      if(!r){ showMsg("resetMsg", false, "Couldn't reach the Get Raw server — try again in a bit."); return; }
+      if(r.status !== 200 || !r.data.ok){ showMsg("resetMsg", false, r.data.error || "That reset link didn't work — request a new one."); return; }
+      // A reset signs out every device, this one included.
+      setToken(""); currentUser=null; currentProfile=null;
+      showMsg("resetMsg", true, "Password updated. Sign in with your @handle and your new password.");
+      toast("Password updated — sign in with your new password.");
+      renderAll();
+      showPage("sign-in");
+    });
+  });
   $("signOutBtn").addEventListener("click", function(){
     api("/api/auth/logout", { method:"POST", body: "{}" });
     setToken(""); currentUser=null; currentProfile=null; myPlaylists=[]; playlistQueue=null;
@@ -3695,6 +3773,23 @@
     html += '<p class="avatar-edit-hint">Tap your photo to change it.</p><input type="file" class="avatar-quick-input" accept="image/*" hidden aria-label="Choose a profile photo" />';
     if(p.bio) html += '<p class="profile-bio">'+esc(p.bio)+'</p>';
     html += '<p class="artist-follow-stats"><span><b>'+exactNum(p.followers || 0)+'</b> '+((p.followers || 0)===1?'follower':'followers')+'</span><span><b>'+exactNum(p.following || 0)+'</b> following</span></p>';
+    // Account summary: what this account is and how to get back into
+    // it. The recovery-email warning is the important part — without
+    // an email on file, a forgotten password means a locked account.
+    html += '<div class="form-card" style="margin-top:16px"><h3 style="font-family:\'Anton\',sans-serif;font-size:19px;margin:0 0 8px;text-transform:uppercase">Account</h3>';
+    html += '<dl class="account-rows">';
+    html += '<div><dt>@handle</dt><dd>'+esc(p.handle)+'</dd></div>';
+    html += '<div><dt>Account type</dt><dd>'+(p.type==="artist"?"Artist":"Fan")+'</dd></div>';
+    if(p.createdAt) html += '<div><dt>Joined</dt><dd>'+esc(new Date(p.createdAt).toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"}))+'</dd></div>';
+    html += '<div><dt>Recovery email</dt><dd>'+(p.email ? esc(p.email) : "None on file")+'</dd></div>';
+    html += '</dl>';
+    if(!p.email){
+      html += '<p class="account-warn">No recovery email — if you forget your password, there is no way back into this account. Add an email now so a reset link can reach you.</p>';
+      html += '<div class="mt-actions" style="margin-top:12px"><input type="email" id="accountEmail" placeholder="you@example.com" autocomplete="email" aria-label="Your recovery email address" /><button class="btn btn-orange small" type="button" data-save-account-email="1">Add recovery email</button></div>';
+    } else {
+      html += '<p style="color:var(--muted);margin:8px 0 0;font-size:14.5px">Forgot your password? A reset link can be sent to this email from the <a href="/forgot" data-nav="forgot" class="artist-link">Forgot Password</a> page. Change it any time in Email &amp; promotions below.</p>';
+    }
+    html += '</div>';
     html += '<div class="form-card" style="margin-top:16px"><h3 style="font-family:\'Anton\',sans-serif;font-size:19px;margin:0 0 4px;text-transform:uppercase">Edit profile</h3>';
     html += '<p style="color:var(--muted);margin:0 0 12px;font-size:14.5px">Your photo, name, city, and bio — fans see them on your public profile.</p>';
     html += '<div class="mt-actions" style="margin-bottom:12px"><input type="file" id="profileAvatarInput" accept="image/*" aria-label="Choose a profile photo" /><button class="btn btn-dark small" type="button" data-save-avatar="1">Save photo</button><button class="btn btn-outline small" type="button" data-remove-avatar="1">Remove photo</button></div>';
@@ -3725,7 +3820,7 @@
       html += '<p style="margin:14px 0 0"><a class="btn btn-orange small" href="/upload" data-nav="upload">Add another tape to this profile</a></p></div>';
     }
     html += '<div class="form-card" style="margin-top:16px"><h3 style="font-family:\'Anton\',sans-serif;font-size:19px;margin:0 0 8px;text-transform:uppercase">Email &amp; promotions</h3>';
-    html += '<p style="color:var(--muted);margin:0 0 10px;font-size:14.5px">Optional — your email is private and never shown to anyone. We only use it to send you Get Raw promotions, and only if you tick the box.</p>';
+    html += '<p style="color:var(--muted);margin:0 0 10px;font-size:14.5px">Your email is private and never shown to anyone. It is how you reset your password if you forget it. Promotions only go to it if you tick the box.</p>';
     html += '<div class="mt-actions"><input type="email" id="profileEmail" placeholder="you@example.com" value="'+esc(p.email||"")+'" aria-label="Your email address (optional)" /><button class="btn btn-dark small" type="button" data-save-email="1">Save email</button></div>';
     html += '<label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:14.5px"><input type="checkbox" id="profilePromo" style="margin-top:3px"'+(p.promoOptIn?" checked":"")+' /> Send me promotions from Get Raw</label></div>';
     html += '<div class="form-card" style="margin-top:16px"><h3 style="font-family:\'Anton\',sans-serif;font-size:19px;margin:0 0 4px;text-transform:uppercase">Change password</h3>';
@@ -3778,6 +3873,20 @@
     });
     wrap.querySelectorAll("[data-delete-account]").forEach(function(b){
       b.addEventListener("click", function(){ deleteAccount(); });
+    });
+    wrap.querySelectorAll("[data-save-account-email]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var inp = $("accountEmail");
+        var email = inp ? inp.value.trim() : "";
+        if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Enter a valid email address."); return; }
+        var promo = currentProfile && currentProfile.user ? !!currentProfile.user.promoOptIn : false;
+        api("/api/auth/me", { method:"PATCH", body: JSON.stringify({ email: email, promoOptIn: promo }) }).then(function(r){
+          if(!r || r.status!==200 || !r.data.ok){ toast((r && r.data && r.data.error) || "Couldn't save that email."); return; }
+          if(currentProfile && r.data.user) currentProfile.user = r.data.user;
+          toast("Recovery email saved — a reset link can reach you now.");
+          renderAll();
+        });
+      });
     });
     wrap.querySelectorAll("[data-save-email]").forEach(function(b){
       b.addEventListener("click", function(){
