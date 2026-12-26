@@ -411,6 +411,7 @@
   .tracklist li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}
   .tracklist .tn{font-family:"Anton",sans-serif;color:var(--muted);width:26px}
   .tracklist .tt{flex:1;min-width:120px;font-weight:600}
+  .tracklist .tplays{color:var(--muted);font-size:13px;white-space:nowrap}
   .icon-btn{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--text);background:transparent;color:var(--text);border-radius:999px;padding:7px 14px;min-height:40px;font-weight:700;font-size:14px;cursor:pointer}
   .icon-btn:hover{border-color:var(--orange);color:var(--orange-dark)}
   .icon-btn.dl{border-color:var(--orange);background:var(--orange);color:#fff}
@@ -587,7 +588,7 @@
         <a class="home-tile" href="/tapes" data-nav="tapes"><strong>Latest <span>Tapes</span></strong><p>Fresh uploads from every artist. Stream free. Downloads are free with an account.</p><span class="go">Go to Tapes →</span></a>
         <a class="home-tile" href="/singles" data-nav="singles"><strong>Sing<span>les</span></strong><p>One song, not a full tape. The newest singles — stream free, download with a free account.</p><span class="go">Go to Singles →</span></a>
         <a class="home-tile" href="/featured" data-nav="featured"><strong>Featured <span>Tapes</span></strong><p>The tapes at the front of the store — paid placements and top movers.</p><span class="go">Go to Featured →</span></a>
-        <a class="home-tile" href="/rankings" data-nav="rankings"><strong>Rank<span>ings</span></strong><p>Global, Local, Most Plays, Most Downloads and by-genre charts.</p><span class="go">Go to Rankings →</span></a>
+        <a class="home-tile" href="/rankings" data-nav="rankings"><strong>Rank<span>ings</span></strong><p>Global, Local, Most Plays, Most Downloads, Top Songs and by-genre charts.</p><span class="go">Go to Rankings →</span></a>
         <a class="home-tile" href="/fans" data-nav="fans"><strong>Fa<span>ns</span></strong><p>Every fan on the site — find a profile, follow them, and see their wall.</p><span class="go">Go to Fans →</span></a>
         <a class="home-tile" href="/upload" data-nav="upload"><strong>Upload a <span>Tape</span></strong><p>Upload free — it saves as a private draft in your My Tapes until you publish it or schedule a premiere.</p><span class="go">Go to Upload →</span></a>
         <a class="home-tile" href="/advertise" data-nav="advertise"><strong>Advertise <span>With Us</span></strong><p>Featured slots from $25, homepage banner $50, Tape Spotlight $100.</p><span class="go">Go to Advertise →</span></a>
@@ -725,6 +726,7 @@
       <button class="tab" role="tab" aria-selected="false" data-rank="plays">Most Plays</button>
       <button class="tab" role="tab" aria-selected="false" data-rank="downloads">Most Downloads</button>
       <button class="tab" role="tab" aria-selected="false" data-rank="singles">Singles</button>
+      <button class="tab" role="tab" aria-selected="false" data-rank="songs">Top Songs</button>
       <button class="tab" role="tab" aria-selected="false" data-rank="genre">By Genre</button>
     </div>
     <div class="rank-controls" id="rankControls" hidden>
@@ -740,7 +742,7 @@
     <div id="rankWrap">
       <div class="empty">
         <h3>Charts open with the first tape</h3>
-        <p>Rankings fill in the moment tapes go live — Global, Local, Most Plays, Most Downloads, Singles, and every genre gets its own chart.</p>
+        <p>Rankings fill in the moment tapes go live — Global, Local, Most Plays, Most Downloads, Singles, Top Songs, and every genre gets its own chart.</p>
       </div>
     </div>
 
@@ -775,6 +777,10 @@
         <div class="stats-card">
           <h4>Most Mixtapes <span>Published tapes / projects per artist — drafts don't count</span></h4>
           <div id="statsMostAlbums"><p class="stats-empty">No published tapes yet this year.</p></div>
+        </div>
+        <div class="stats-card">
+          <h4>Top Songs by Plays <span>Individual songs, ranked by per-song plays</span></h4>
+          <div id="statsSongsPlays"><p class="stats-empty">No song plays recorded yet this year.</p></div>
         </div>
       </div>
     </div>
@@ -1341,7 +1347,7 @@
       artistAvatar: t.artistAvatar || "",
       dj: t.dj || "", genre: t.genre, city: t.city || "", desc: t.desc || "",
       cover: t.cover || t.coverUrl || null,
-      tracks: (t.tracks || []).map(function(tr){ return { title: tr.title, fileName: tr.fileName, url: tr.url, downloadUrl: tr.downloadUrl }; }),
+      tracks: (t.tracks || []).map(function(tr, i){ return { idx: (typeof tr.idx === "number" ? tr.idx : i), title: tr.title, fileName: tr.fileName, url: tr.url, downloadUrl: tr.downloadUrl, plays: Number(tr.plays || 0), downloads: Number(tr.downloads || 0) }; }),
       releaseAt: t.releaseAt || null, draft: !!t.draft, featured: !!t.featured, downloadsDisabled: !!t.downloadsDisabled,
       plays: Number(t.plays || 0), downloads: Number(t.downloads || 0),
       up: Number(t.up || 0), down: Number(t.down || 0), commentCount: Number(t.commentCount || 0),
@@ -1906,7 +1912,30 @@
     $("localCtl").hidden = rankMode!=="local";
     $("genreCtl").hidden = rankMode!=="genre";
     if(!tapes.filter(isLive).length){
-      wrap.innerHTML = '<div class="empty"><h3>Charts open with the first tape</h3><p>Rankings fill in the moment tapes go live — Global, Local, Most Plays, Most Downloads, Singles, and every genre gets its own chart.</p></div>';
+      wrap.innerHTML = '<div class="empty"><h3>Charts open with the first tape</h3><p>Rankings fill in the moment tapes go live — Global, Local, Most Plays, Most Downloads, Singles, Top Songs, and every genre gets its own chart.</p></div>';
+      return;
+    }
+    if(rankMode==="songs"){
+      var songs = [];
+      tapes.filter(isLive).forEach(function(t){
+        (t.tracks||[]).forEach(function(tr, i){
+          if(Number(tr.plays||0) > 0) songs.push({ tape:t, idx:i, title:tr.title, plays:Number(tr.plays||0), downloads:Number(tr.downloads||0) });
+        });
+      });
+      songs.sort(function(a,b){ return (b.plays-a.plays) || (b.downloads-a.downloads); });
+      if(!songs.length){
+        wrap.innerHTML = '<div class="empty"><h3>No song plays yet</h3><p>Top Songs ranks individual songs by their own play counts — play a song and it charts here.</p></div>';
+        return;
+      }
+      var sol = document.createElement("ol"); sol.className="rank-list";
+      songs.slice(0,50).forEach(function(sg,i){
+        var li = document.createElement("li");
+        var b = document.createElement("button"); b.type="button"; b.className="rank-row";
+        b.innerHTML = '<span class="rank-num">'+(i+1)+'</span><span class="rank-info"><strong>'+esc(sg.title)+'</strong><span><span class="artist-link" data-artist="'+esc(sg.tape.handle)+'">'+artistAvatarHTML(sg.tape)+esc(sg.tape.artist)+'</span> · '+esc(sg.tape.title)+'</span></span><span class="rank-stat">'+fmt(sg.plays)+' '+(sg.plays===1?"play":"plays")+'</span>';
+        b.addEventListener("click", function(ev){ if(ev.target.closest && ev.target.closest("[data-artist]")) return; openTapePage(sg.tape.id); });
+        li.appendChild(b); sol.appendChild(li);
+      });
+      wrap.innerHTML=""; wrap.appendChild(sol);
       return;
     }
     var r = rankedList();
@@ -1997,6 +2026,11 @@
     if(el) el.innerHTML = statsListHTML(artistsByDownloads.filter(function(a){ return a.downloads>0; }).map(function(a){ return { primary:a.artist, secondary:a.handle||"", count:a.downloads }; }), "downloads", "No downloads recorded yet this year.");
     el = $("statsMostAlbums");
     if(el) el.innerHTML = statsListHTML(artistsByAlbums.filter(function(a){ return a.albums>0; }).map(function(a){ return { primary:a.artist, secondary:a.handle||"", count:a.albums }; }), "published tapes", "No published tapes yet this year — drafts don't count.");
+    var localSongs = [];
+    tapes.filter(isLive).forEach(function(t){ (t.tracks||[]).forEach(function(tr){ if(Number(tr.plays||0)>0) localSongs.push({ primary:tr.title, secondary:t.artist+" · "+t.title, count:Number(tr.plays||0) }); }); });
+    localSongs.sort(function(a,b){ return b.count-a.count; });
+    el = $("statsSongsPlays");
+    if(el) el.innerHTML = statsListHTML(localSongs, "plays", "No song plays recorded yet this year.");
   }
   // Server is the source of truth for year-end stats when online — the
   // five boards come from /api/stats/year/:year (plays and downloads
@@ -2022,6 +2056,8 @@
       if(el) el.innerHTML = statsListHTML(d.topArtistsByDownloads.map(function(e){ return { primary:e.artist, secondary:e.handle||"", count:e.count }; }), "downloads", "No downloads recorded yet this year.");
       el = $("statsMostAlbums");
       if(el) el.innerHTML = statsListHTML(d.mostMixtapes.map(function(e){ return { primary:e.artist, secondary:e.handle||"", count:e.count }; }), "published tapes", "No published tapes yet this year — drafts don't count.");
+      el = $("statsSongsPlays");
+      if(el && d.topSongsByPlays) el.innerHTML = statsListHTML(d.topSongsByPlays.map(function(e){ return { primary:e.title, secondary:e.artist+" · "+e.tapeTitle, count:e.count }; }), "plays", "No song plays recorded yet this year.");
     });
   }
   /* ---------- Public artist profile (uses the backend's /api/artists/:handle) ---------- */
@@ -2456,11 +2492,13 @@
         api("/api/tapes/"+tape.id+"/play", { method:"POST", body: JSON.stringify({ track: idx }) }).then(function(r){
           if(r && r.status===200 && r.data && r.data.ok){
             tape.plays = r.data.plays; tape.downloads = r.data.downloads;
+            if(typeof r.data.trackPlays === "number" && tape.tracks[idx]) tape.tracks[idx].plays = r.data.trackPlays;
             updateCardStats(tape);
             renderAll();
           }
         });
-        tape.plays++; updateCardStats(tape); renderAll();
+        tape.plays++; if(tape.tracks[idx]) tape.tracks[idx].plays = Number(tape.tracks[idx].plays||0)+1;
+        updateCardStats(tape); renderAll();
       }
     }).catch(function(){ playerIsPlaying = false; updatePlayerControls(); toast("Tap play on the player to start the track."); });
   }
@@ -2476,6 +2514,7 @@
     api("/api/tapes/"+tape.id+"/download", { method:"POST", body: JSON.stringify({ track: track.idx }) }).then(function(r){
       if(r && r.status===200 && r.data && r.data.ok){
         tape.plays = r.data.plays; tape.downloads = r.data.downloads;
+        if(typeof r.data.trackDownloads === "number") track.downloads = r.data.trackDownloads;
         if(currentProfile && currentProfile.downloadIds.indexOf(tape.id)<0) currentProfile.downloadIds.push(tape.id);
         updateCardStats(tape);
         renderAll();
@@ -3261,7 +3300,7 @@
     var ol = document.createElement("ol"); ol.className="tracklist"; ol.id="tapePageTracks";
     tape.tracks.forEach(function(track, idx){
       var li = document.createElement("li"); li.className="inline-track"; li.setAttribute("data-tape", tape.id); li.setAttribute("data-idx", String(idx));
-      li.innerHTML = '<span class="tn">'+(idx+1)+'</span><span class="tt">'+esc(track.title)+'</span>';
+      li.innerHTML = '<span class="tn">'+(idx+1)+'</span><span class="tt">'+esc(track.title)+'</span><span class="tplays" title="Plays for this song">▶ '+pl(Number(track.plays||0),"play")+'</span>';
       var pb = document.createElement("button"); pb.type="button"; pb.className="icon-btn inline-play"; pb.textContent="▶ Play"; pb.disabled=!live;
       pb.addEventListener("click", function(){ playQueue = null; playlistQueue = null; playTrack(tape, track, idx); });
       var dl = document.createElement("button"); dl.type="button"; dl.className="icon-btn dl";
