@@ -20,6 +20,7 @@
 <meta name="twitter:image" content="https://getrawmixtapes.com/get-raw-logo.png" />
 <meta name="twitter:image:alt" content="Get Raw Mixtapes logo — stencil cassette, est. 2026" />
 <link rel="icon" type="image/png" href="/get-raw-logo.png" />
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <title>Get Raw Mixtapes — Artists Upload. Fans Stream Free.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -896,6 +897,8 @@
         <form class="form-card" id="createForm" novalidate>
           <h3 style="font-family:'Anton',sans-serif;font-size:21px;margin:0 0 4px;text-transform:uppercase">Create a fan profile</h3>
           <p style="color:var(--muted);margin:0 0 16px;font-size:14.5px">Free, takes ten seconds. Downloads you make while signed in are saved here.</p>
+          <div id="googleBtnCreate" style="display:flex;justify-content:center;min-height:44px"></div>
+          <div style="display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.08em"><span style="flex:1;border-top:1px solid var(--line)"></span>or<span style="flex:1;border-top:1px solid var(--line)"></span></div>
           <div class="field" style="margin-bottom:12px"><label for="cName">Your name</label><input type="text" id="cName" placeholder="e.g. Marcus Lee" autocomplete="name" /></div>
           <div class="field" style="margin-bottom:12px"><label for="cHandle">@handle *</label><input type="text" id="cHandle" placeholder="e.g. @marcusl" autocomplete="username" /></div>
           <div class="field" style="margin-bottom:12px"><label for="cPassword">Password *</label><input type="password" id="cPassword" placeholder="Create a password" autocomplete="new-password" /><span class="hint">At least 6 characters. You'll sign in with your @handle and this password.</span></div>
@@ -910,6 +913,8 @@
         <form class="form-card" id="signInForm" novalidate>
           <h3 style="font-family:'Anton',sans-serif;font-size:21px;margin:0 0 4px;text-transform:uppercase">Sign in</h3>
           <p style="color:var(--muted);margin:0 0 16px;font-size:14.5px">Fan or artist — sign in with your @handle and the password you set on your profile. Artist accounts and passwords are created at upload.</p>
+          <div id="googleBtnSignIn" style="display:flex;justify-content:center;min-height:44px"></div>
+          <div style="display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.08em"><span style="flex:1;border-top:1px solid var(--line)"></span>or<span style="flex:1;border-top:1px solid var(--line)"></span></div>
           <div class="field" style="margin-bottom:12px"><label for="sHandle">Your @handle *</label><input type="text" id="sHandle" placeholder="e.g. @marcusl" autocomplete="username" /></div>
           <div class="field" style="margin-bottom:8px"><label for="sPassword">Password *</label><input type="password" id="sPassword" placeholder="Your password" autocomplete="current-password" /></div>
           <p style="margin:0 0 16px;font-size:14.5px"><button type="button" class="link-btn" data-show-pw="sPassword">Show password</button> · <a href="/forgot" data-nav="forgot" class="artist-link">Forgot password?</a></p>
@@ -918,6 +923,16 @@
         </form>
       </div>
     </div>
+      <form class="form-card" id="googleHandleForm" novalidate hidden style="max-width:520px;margin:18px auto 0">
+        <h3 style="font-family:'Anton',sans-serif;font-size:21px;margin:0 0 4px;text-transform:uppercase">One last step</h3>
+        <p style="color:var(--muted);margin:0 0 16px;font-size:14.5px" id="googleWelcome">You're signed in with Google. Pick your @handle to finish your Get Raw profile.</p>
+        <div class="field" style="margin-bottom:12px"><label for="gName">Your name</label><input type="text" id="gName" placeholder="e.g. Marcus Lee" autocomplete="name" /></div>
+        <div class="field" style="margin-bottom:12px"><label for="gHandle">@handle *</label><input type="text" id="gHandle" placeholder="e.g. @marcusl" autocomplete="username" /></div>
+        <div class="field" style="margin-bottom:16px"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" id="gTerms" style="margin-top:3px" /> <span>I agree to the <a href="/terms" target="_blank" rel="noopener" class="artist-link">Terms of Service</a> and community rules. *</span></label></div>
+        <button type="submit" class="btn btn-orange">Finish Profile</button>
+        <button type="button" class="btn btn-ghost" id="googleCancelBtn" style="margin-left:8px">Cancel</button>
+        <div class="form-msg" id="googleMsg" role="status"></div>
+      </form>
     <div id="profileSignedIn" hidden></div>
   </section>
 
@@ -3668,6 +3683,75 @@
       refreshFeed().then(function(){ return refreshMe(); }).then(function(){ renderAll(); });
       toast("Signed in as "+handle);
     });
+  });
+  // ---- Continue with Google (Google Identity Services) ----
+  // The button hands us a Google ID token; the server verifies it and
+  // either signs the person in, links it to the account with that
+  // verified email, or asks a brand-new person to pick an @handle.
+  var GOOGLE_CLIENT_ID = "826895230398-qorom1a7j3g3kq8n1eq6e0o0e6e2d9p7.apps.googleusercontent.com";
+  var googlePendingToken = "";
+  function googleSignedIn(r){
+    setToken(r.data.token);
+    currentUser = r.data.user.handle;
+    setApiDown(false);
+    googlePendingToken = "";
+    $("googleHandleForm").hidden = true;
+    refreshFeed().then(function(){ return refreshMe(); }).then(function(){ renderAll(); });
+    toast("Signed in as " + currentUser);
+  }
+  function handleGoogleCredential(response){
+    var credential = response && response.credential;
+    if(!credential){ showMsg("signInMsg", false, "Google sign-in didn't finish — try again."); return; }
+    api("/api/auth/google", { method:"POST", body: JSON.stringify({ credential: credential }) }).then(function(r){
+      if(!r){ showMsg("signInMsg", false, "Couldn't reach the Get Raw server — try again in a bit."); return; }
+      if(r.status !== 200 || !r.data.ok){ showMsg("signInMsg", false, r.data.error || "Google sign-in didn't work — try again, or sign in with your @handle and password."); return; }
+      if(r.data.needsHandle){
+        googlePendingToken = r.data.pendingToken || "";
+        var p = r.data.profile || {};
+        if(p.name) $("gName").value = p.name;
+        $("googleWelcome").textContent = "You're signed in with Google" + (p.email ? " as " + p.email : "") + ". Pick your @handle to finish your Get Raw profile.";
+        $("googleHandleForm").hidden = false;
+        showMsg("googleMsg", true, "");
+        $("googleHandleForm").scrollIntoView({ behavior:"smooth", block:"center" });
+        return;
+      }
+      googleSignedIn(r);
+    });
+  }
+  var googleButtonsDone = false;
+  function initGoogleButtons(){
+    if(googleButtonsDone) return true;
+    if(!window.google || !google.accounts || !google.accounts.id) return false;
+    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredential });
+    ["googleBtnCreate", "googleBtnSignIn"].forEach(function(id){
+      var el = $(id);
+      if(el) google.accounts.id.renderButton(el, { theme:"outline", size:"large", text:"continue_with", shape:"rectangular", width: 320 });
+    });
+    googleButtonsDone = true;
+    return true;
+  }
+  if(!initGoogleButtons()){
+    var googleTries = 0;
+    var googleTimer = setInterval(function(){
+      googleTries += 1;
+      if(initGoogleButtons() || googleTries > 40) clearInterval(googleTimer);
+    }, 300);
+  }
+  $("googleHandleForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var handle = normHandle($("gHandle").value);
+    if(!handle || handle === "@"){ showMsg("googleMsg", false, "Pick an @handle for your profile."); return; }
+    if(!$("gTerms") || !$("gTerms").checked){ showMsg("googleMsg", false, "Tick the box to agree to the Terms of Service first."); return; }
+    if(!googlePendingToken){ showMsg("googleMsg", false, "That Google sign-in expired — tap Continue with Google again."); return; }
+    api("/api/auth/google/complete", { method:"POST", body: JSON.stringify({ pendingToken: googlePendingToken, handle: handle, name: $("gName").value.trim(), termsAccepted: true }) }).then(function(r){
+      if(!r){ showMsg("googleMsg", false, "Couldn't reach the Get Raw server — try again in a bit."); return; }
+      if((r.status !== 201 && r.status !== 200) || !r.data.ok){ showMsg("googleMsg", false, r.data.error || "Couldn't finish that profile — try another @handle."); return; }
+      googleSignedIn(r);
+    });
+  });
+  $("googleCancelBtn").addEventListener("click", function(){
+    googlePendingToken = "";
+    $("googleHandleForm").hidden = true;
   });
   // Show / hide password toggles (sign-in + reset pages).
   document.addEventListener("click", function(ev){
