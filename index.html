@@ -933,6 +933,12 @@
         <button type="button" class="btn btn-ghost" id="googleCancelBtn" style="margin-left:8px">Cancel</button>
         <div class="form-msg" id="googleMsg" role="status"></div>
       </form>
+      <div class="form-card" id="appReturnCard" hidden style="max-width:520px;margin:18px auto 0;text-align:center">
+        <h3 style="font-family:'Anton',sans-serif;font-size:21px;margin:0 0 4px;text-transform:uppercase">You're signed in</h3>
+        <p style="color:var(--muted);margin:0 0 16px;font-size:14.5px" id="appReturnText">Tap below to head back to the Get Raw app — you'll be signed in there too.</p>
+        <a class="btn btn-orange" id="appReturnBtn" href="#" style="display:inline-block;text-decoration:none">Return to the app</a>
+        <div class="form-msg" id="appReturnMsg" role="status"></div>
+      </div>
     <div id="profileSignedIn" hidden></div>
   </section>
 
@@ -3667,6 +3673,7 @@
       showMsg("createMsg", true, "Profile created — you're signed in as "+handle+". From here on, sign in with your @handle and password on any device.");
       refreshMe().then(function(){ renderAll(); });
       toast("Welcome to Get Raw, "+handle);
+      if(appReturnFlow) showAppReturn();
     });
   });
   $("signInForm").addEventListener("submit", function(ev){
@@ -3684,6 +3691,7 @@
       showMsg("signInMsg", true, "Signed in as "+handle+".");
       refreshFeed().then(function(){ return refreshMe(); }).then(function(){ renderAll(); });
       toast("Signed in as "+handle);
+      if(appReturnFlow) showAppReturn();
     });
   });
   // ---- Continue with Google (Google Identity Services) ----
@@ -3692,6 +3700,29 @@
   // verified email, or asks a brand-new person to pick an @handle.
   var GOOGLE_CLIENT_ID = "826895230398-qorom1a7j3g3kq8n1eq6e0o0e6e2d9p7.apps.googleusercontent.com";
   var googlePendingToken = "";
+  // Google blocks sign-in inside app WebViews, so in the Android app
+  // (it tags its User-Agent with GetRawApp) the Google button opens
+  // this page in the phone's browser with ?app=1 instead. After
+  // signing in here, we mint a one-time code and deep-link back into
+  // the app, which exchanges it for a session (see ?appcode= below).
+  var inGetRawApp = /GetRawApp\//.test(navigator.userAgent || "");
+  var appReturnFlow = false;
+  try{ appReturnFlow = new URLSearchParams(window.location.search).get("app") === "1"; }catch(e){}
+  function showAppReturn(){
+    api("/api/auth/app-code", { method:"POST", body:"{}" }).then(function(r){
+      if(!r || r.status !== 200 || !r.data.ok || !r.data.code){
+        showMsg("appReturnMsg", false, "You're signed in here, but we couldn't make your app sign-in code. Go back to the app and tap Continue with Google again.");
+        $("appReturnCard").hidden = false;
+        $("appReturnBtn").style.display = "none";
+        return;
+      }
+      $("appReturnBtn").href = "getraw://auth?code=" + encodeURIComponent(r.data.code);
+      $("appReturnBtn").style.display = "";
+      showMsg("appReturnMsg", true, "");
+      $("appReturnCard").hidden = false;
+      $("appReturnCard").scrollIntoView({ behavior:"smooth", block:"center" });
+    });
+  }
   function googleSignedIn(r){
     setToken(r.data.token);
     currentUser = r.data.user.handle;
@@ -3700,6 +3731,7 @@
     $("googleHandleForm").hidden = true;
     refreshFeed().then(function(){ return refreshMe(); }).then(function(){ renderAll(); });
     toast("Signed in as " + currentUser);
+    if(appReturnFlow) showAppReturn();
   }
   function handleGoogleCredential(response){
     var credential = response && response.credential;
@@ -3723,6 +3755,28 @@
   var googleButtonsDone = false;
   function initGoogleButtons(){
     if(googleButtonsDone) return true;
+    if(inGetRawApp){
+      // Inside the app: no GIS (Google blocks it in WebViews). A plain
+      // button navigates to a marker URL the app intercepts and opens
+      // in the phone's browser; sign-in finishes there and deep-links
+      // back with a one-time code.
+      ["googleBtnCreate", "googleBtnSignIn"].forEach(function(id){
+        var el = $(id);
+        if(!el) return;
+        el.innerHTML = "";
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn btn-ghost";
+        b.style.cssText = "width:320px;max-width:100%;min-height:44px";
+        b.textContent = "Continue with Google";
+        b.addEventListener("click", function(){
+          window.location.href = "https://getrawmixtapes.com/sign-in?app=1&openexternal=1";
+        });
+        el.appendChild(b);
+      });
+      googleButtonsDone = true;
+      return true;
+    }
     if(!window.google || !google.accounts || !google.accounts.id) return false;
     google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredential });
     ["googleBtnCreate", "googleBtnSignIn"].forEach(function(id){
@@ -3755,6 +3809,22 @@
     googlePendingToken = "";
     $("googleHandleForm").hidden = true;
   });
+  // Back from the browser sign-in: the app loads /sign-in?appcode=CODE.
+  // Exchange the one-time code for a session and land signed in. The
+  // code is stripped from the URL first so it never sits in history.
+  (function exchangeAppCode(){
+    var code = "";
+    try{ code = new URLSearchParams(window.location.search).get("appcode") || ""; }catch(e){}
+    if(!code) return;
+    try{ history.replaceState(null, "", window.location.pathname); }catch(e){}
+    api("/api/auth/app-code/exchange", { method:"POST", body: JSON.stringify({ code: code }) }).then(function(r){
+      if(!r || r.status !== 200 || !r.data.ok){
+        showMsg("signInMsg", false, (r && r.data && r.data.error) || "That sign-in code expired — tap Continue with Google and try again.");
+        return;
+      }
+      googleSignedIn(r);
+    });
+  })();
   // Show / hide password toggles (sign-in + reset pages).
   document.addEventListener("click", function(ev){
     var b = ev.target.closest ? ev.target.closest("[data-show-pw]") : null;
@@ -4377,6 +4447,10 @@
     }).then(function(){
       loadTrenches();
       renderAll();
+      // Opened from the app (?app=1) and already signed in in this
+      // browser: offer the return-to-app button right away instead of
+      // making them sign in again.
+      if(appReturnFlow && currentUser) showAppReturn();
     });
   }
   boot();
