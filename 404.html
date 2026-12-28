@@ -1528,6 +1528,7 @@
 
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+  function linkify(s){ return esc(s).replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+|[a-z0-9-]+\.(?:com|net|org|io|co|life|world|tv)(?:\/[^\s<]*)?)/gi,function(m){ var trail=""; while(/[.,;:!?)]$/.test(m)){ trail=m.slice(-1)+trail; m=m.slice(0,-1); } var href=/^https?:\/\//i.test(m)?m:"https://"+m; return '<a href="'+href+'" target="_blank" rel="noopener">'+m+'</a>'+trail; }); }
   function normHandle(h){ h = String(h||"").trim().toLowerCase(); if(h && h.charAt(0)!=="@") h="@"+h; return h.replace(/\s+/g,""); }
   function fmt(n){ return n>=1000 ? (n/1000).toFixed(1).replace(/\.0$/,"")+"k" : String(n); }
   function pl(n, word){ return fmt(n)+" "+word+(Number(n)===1?"":"s"); }
@@ -2217,7 +2218,7 @@
       var privacyBadge = p.isPrivate ? '<span class="profile-badge private">Private</span>' : '<span class="profile-badge public">Public</span>';
       var html = '<div class="profile-head">'+headAvatar+'<div><h3>'+esc(p.name)+' '+privacyBadge+'</h3><span class="handle">'+esc(p.handle)+'</span> · '+(isFanProfile?'Fan':'Artist')+' profile'+(p.city?' · '+esc(p.city):'')+'</div></div>';
       if(isOwnArtist) html += '<p class="avatar-edit-hint">Tap your photo to change it.</p><input type="file" class="avatar-quick-input" accept="image/*" hidden aria-label="Choose a profile photo" />';
-      if(p.bio) html += '<p class="profile-bio">'+esc(p.bio)+'</p>';
+      if(p.bio) html += '<p class="profile-bio">'+linkify(p.bio)+'</p>';
       html += '<p class="artist-page-stats"><span><b>'+exactNum(releaseTotal)+'</b> '+(releaseTotal===1?releaseWord:releaseWord+"s")+'</span><span><b>'+exactNum(totals.plays||0)+'</b> '+((totals.plays||0)===1?'play':'plays')+'</span><span><b>'+exactNum(totals.downloads||0)+'</b> '+((totals.downloads||0)===1?'download':'downloads')+'</span></p>';
       // Follow: counts on every profile, button on everyone else's.
       var isFollowing = !!r.data.isFollowing;
@@ -4135,7 +4136,7 @@
     var headAvatar = '<button type="button" class="avatar-edit-btn" data-edit-avatar="1" title="Tap to change your photo" aria-label="Change your profile photo">'+headAvatarInner+'<span class="avatar-edit-badge">Edit</span></button>';
     var html = '<div class="profile-head">'+headAvatar+'<div><h3>'+esc(p.name)+'</h3><span class="handle">'+esc(p.handle)+'</span> · '+(p.type==="artist"?"Artist":"Fan")+' profile'+(p.city?' · '+esc(p.city):'')+'</div></div>';
     html += '<p class="avatar-edit-hint">Tap your photo to change it.</p><input type="file" class="avatar-quick-input" accept="image/*" hidden aria-label="Choose a profile photo" />';
-    if(p.bio) html += '<p class="profile-bio">'+esc(p.bio)+'</p>';
+    if(p.bio) html += '<p class="profile-bio">'+linkify(p.bio)+'</p>';
     html += '<p class="artist-follow-stats"><span><b>'+exactNum(p.followers || 0)+'</b> '+((p.followers || 0)===1?'follower':'followers')+'</span><span><b>'+exactNum(p.following || 0)+'</b> following</span></p>';
     // Account summary: what this account is and how to get back into
     // it. The recovery-email warning is the important part — without
