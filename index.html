@@ -873,6 +873,8 @@
         <div class="field">
           <label for="fCover">Cover art</label>
           <input type="file" id="fCover" accept="image/*" />
+          <label for="fArtistAvatar" style="margin-top:10px">Artist picture — shows next to the artist name on this tape (label uploads: use the artist's own photo, not the label logo)</label>
+          <input type="file" id="fArtistAvatar" accept="image/*" />
           <div class="cover-preview" id="coverPreview"><img id="coverImg" alt="Cover art preview" /><span class="hint">That's the cover fans will see.</span></div>
         </div>
         <div class="field">
@@ -1134,6 +1136,7 @@
       <div class="field full"><label for="eDownloads">Downloads</label><select id="eDownloads"><option value="on">On — fans can download</option><option value="off">Off — stream only</option></select><span class="hint">Off means nobody can download the songs or the whole tape. Streaming still works for everybody.</span></div>
       <div class="field full"><label for="eDesc">Description</label><textarea id="eDesc" placeholder="What is this tape? Who produced it, who's featured, what should fans know?"></textarea></div>
       <div class="field full"><label for="eCover">Cover art — pick a new one to replace it</label><input type="file" id="eCover" accept="image/*" /><span class="hint" id="eCoverNow"></span><label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-top:8px"><input type="checkbox" id="eRemoveCover" style="margin-top:3px" /> Remove the cover art</label></div>
+      <div class="field full"><label for="eArtistAvatar">Artist picture — shows next to the artist name on this tape</label><input type="file" id="eArtistAvatar" accept="image/*" /><span class="hint" id="eArtistAvatarNow"></span><label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-top:8px"><input type="checkbox" id="eRemoveArtistAvatar" style="margin-top:3px" /> Remove the artist picture (falls back to the account photo)</label></div>
       <div class="field full"><label>Song titles — fix any title, remove a song</label><div class="track-rows" id="eTracks"></div><span class="hint">To swap the audio itself, remove the song here, then use Add tracks in My Tapes. At least one song must stay.</span></div>
     </div>
     <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
@@ -3593,6 +3596,8 @@
     });
     var coverF = $("fCover").files[0];
     if(coverF) form.append("cover", coverF, coverF.name);
+    var artistF = $("fArtistAvatar") && $("fArtistAvatar").files[0];
+    if(artistF) form.append("artistAvatar", artistF, artistF.name);
     msg.classList.add("ok"); msg.textContent = "Uploading “"+title+"” — audio and cover are going to the server…";
     var headers = {};
     var token = getToken();
@@ -4004,6 +4009,7 @@
     $("eCover").value = "";
     $("eRemoveCover").checked = false;
     $("eCoverNow").textContent = t.cover ? "Current cover is on the tape — leave the file blank to keep it." : "No cover art on this tape yet.";
+    if($("eArtistAvatar")){ $("eArtistAvatar").value=""; $("eRemoveArtistAvatar").checked=false; $("eArtistAvatarNow").textContent = (t.artistAvatar && t.artistAvatar.indexOf("/artist-avatar")>-1) ? "Artist picture is on this tape — leave blank to keep it." : "No artist picture on this tape yet — it shows the account photo."; }
     $("eMsg").textContent = ""; $("eMsg").className = "form-msg";
     var wrap = $("eTracks"); wrap.innerHTML = "";
     (t.tracks || []).forEach(function(tr, i){
@@ -4041,6 +4047,9 @@
     if($("eRemoveCover").checked) fd.append("removeCover", "1");
     var cover = $("eCover").files && $("eCover").files[0];
     if(cover) fd.append("cover", cover);
+    if($("eRemoveArtistAvatar") && $("eRemoveArtistAvatar").checked) fd.append("removeArtistAvatar", "1");
+    var artistPic = $("eArtistAvatar") && $("eArtistAvatar").files && $("eArtistAvatar").files[0];
+    if(artistPic) fd.append("artistAvatar", artistPic);
     msg.className = "form-msg"; msg.textContent = "Saving…";
     api("/api/tapes/" + editTapeId, { method: "PATCH", json: false, body: fd }).then(function(r){
       if(!r){ msg.className = "form-msg err"; msg.textContent = "Couldn't reach the server — check your connection and try again."; return; }
