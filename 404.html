@@ -861,6 +861,11 @@
         <div class="field">
           <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" id="fPromo" style="margin-top:3px" /> Send me promotions from Get Raw</label>
         </div>
+        <div class="field">
+          <label for="fPrice">Download price (optional)</label>
+          <input type="number" id="fPrice" min="0" step="0.01" placeholder="0 = free" inputmode="decimal" />
+          <span class="hint">Set a price and fans pay to download — streaming stays free. You keep a flat 75% of every sale; Get Raw takes 25% and covers card fees. Set up payouts in your profile to get paid. Leave 0 for free downloads.</span>
+        </div>
         <div class="field full">
           <label for="fDownloads">Downloads — your choice</label>
           <select id="fDownloads"><option value="on" selected>On — fans can download</option><option value="off">Off — stream only</option></select>
@@ -1133,6 +1138,7 @@
       <div class="field"><label for="eGenre">Genre *</label><select id="eGenre"><option>Hip-Hop</option><option>Rap</option><option>Trap</option><option>Drill</option><option>Boom Bap</option><option>R&amp;B</option><option>Afrobeats</option><option>Dancehall</option><option>Grime</option><option>Underground</option><option>Other</option></select></div>
       <div class="field"><label for="eCity">Artist city</label><input type="text" id="eCity" placeholder="e.g. Boston, MA" /></div>
       <div class="field"><label for="eCashtag">Cash App $cashtag</label><input type="text" id="eCashtag" placeholder="e.g. $YourCashtag" autocomplete="off" /></div>
+      <div class="field"><label for="ePrice">Download price ($)</label><input type="number" id="ePrice" min="0" step="0.01" placeholder="0 = free" inputmode="decimal" /><span class="hint">You keep a flat 75% of every sale. 0 = free download.</span></div>
       <div class="field full"><label for="eDownloads">Downloads</label><select id="eDownloads"><option value="on">On — fans can download</option><option value="off">Off — stream only</option></select><span class="hint">Off means nobody can download the songs or the whole tape. Streaming still works for everybody.</span></div>
       <div class="field full"><label for="eDesc">Description</label><textarea id="eDesc" placeholder="What is this tape? Who produced it, who's featured, what should fans know?"></textarea></div>
       <div class="field full"><label for="eCover">Cover art — pick a new one to replace it</label><input type="file" id="eCover" accept="image/*" /><span class="hint" id="eCoverNow"></span><label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-top:8px"><input type="checkbox" id="eRemoveCover" style="margin-top:3px" /> Remove the cover art</label></div>
@@ -1354,7 +1360,8 @@
       releaseAt: t.releaseAt || null, draft: !!t.draft, featured: !!t.featured, downloadsDisabled: !!t.downloadsDisabled,
       plays: Number(t.plays || 0), downloads: Number(t.downloads || 0),
       up: Number(t.up || 0), down: Number(t.down || 0), commentCount: Number(t.commentCount || 0),
-      cashtag: t.cashtag || "", createdAt: t.createdAt || 0, publishedAt: t.publishedAt || null
+      cashtag: t.cashtag || "", createdAt: t.createdAt || 0, publishedAt: t.publishedAt || null,
+      priceCents: Number(t.priceCents || 0), payoutsReady: !!t.payoutsReady, paymentsEnabled: !!t.paymentsEnabled
     };
   }
   function mergeTapes(list){
@@ -1577,6 +1584,48 @@
     var tag = tapeCashtag(tape); if(!tag) return "";
     return '<a class="btn btn-orange'+(small?' small':'')+'" href="'+cashUrl(tag)+'" target="_blank" rel="noopener" style="background:#00D632;border-color:#00D632;color:#06281A">Donate — Cash App '+esc(tag)+'</a>';
   }
+  /* ---------- Monetization: paid downloads + supporter tier (75/25) ---------- */
+  var paymentsEnabled = false;
+  function money(cents){ return "$" + (Number(cents||0)/100).toFixed(2); }
+  function myPurchases(){ return (currentProfile && currentProfile.user && currentProfile.user.purchases) || []; }
+  function mySupporting(){ return (currentProfile && currentProfile.user && currentProfile.user.supporting) || []; }
+  function isSupporter(handle){ return mySupporting().some(function(x){ return x.handle===handle && (x.status==="active"||x.status==="trialing"); }); }
+  function ownsTape(tape){
+    if(!tape.priceCents) return true;
+    if(currentUser && tape.handle===currentUser) return true;
+    if(myPurchases().indexOf(tape.id)>=0) return true;
+    return isSupporter(tape.handle);
+  }
+  function buyTape(tape){
+    if(!getToken()){ showAuthPrompt(); return; }
+    toast("Opening secure checkout…");
+    api("/api/tapes/"+encodeURIComponent(tape.id)+"/checkout", { method:"POST", body: JSON.stringify({}) }).then(function(r){
+      if(r && r.data && r.data.ok && r.data.url){ window.location.href = r.data.url; return; }
+      toast((r && r.data && r.data.error) || "Couldn't start checkout — try again in a bit.");
+    });
+  }
+  function supportArtist(handle){
+    if(!getToken()){ showAuthPrompt(); return; }
+    toast("Opening secure checkout…");
+    api("/api/artists/"+encodeURIComponent(handle)+"/support", { method:"POST", body: JSON.stringify({}) }).then(function(r){
+      if(r && r.data && r.data.ok && r.data.url){ window.location.href = r.data.url; return; }
+      toast((r && r.data && r.data.error) || "Couldn't start checkout — try again in a bit.");
+    });
+  }
+  function setupPayouts(){
+    if(!getToken()){ showAuthPrompt(); return; }
+    toast("Opening Stripe payout setup…");
+    api("/api/payments/connect/onboard", { method:"POST", body: JSON.stringify({}) }).then(function(r){
+      if(r && r.data && r.data.ok && r.data.url){ window.location.href = r.data.url; return; }
+      toast((r && r.data && r.data.error) || "Payout setup isn't available yet.");
+    });
+  }
+  function loadPaymentsConfig(){
+    return api("/api/payments/config").then(function(r){
+      paymentsEnabled = !!(r && r.data && r.data.enabled);
+      return paymentsEnabled;
+    }).catch(function(){ paymentsEnabled = false; return false; });
+  }
   function countdownText(ms){
     if(ms<=0) return "Live now";
     var s=Math.floor(ms/1000), d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60), sec=s%60;
@@ -1765,7 +1814,7 @@
       '<span class="tape-meta"><h3>'+esc(tape.title)+'</h3>'+
       '<span class="artist artist-link" data-artist="'+esc(tape.handle||"")+'" role="link" tabindex="0" title="View '+esc(tape.artist)+' profile">'+artistAvatarHTML(tape)+esc(tape.artist)+'</span>'+
       '<span class="sub">'+esc(tape.genre)+(tape.dj? ' · Hosted by '+esc(tape.dj):'')+(tape.city? ' · '+esc(tape.city):'')+'</span>'+
-      '<span class="tape-stats" data-tape-stats="'+tape.id+'"><span>▶ '+pl(tape.plays,"play")+'</span><span>⬇ '+pl(tape.downloads,"download")+'</span><span>'+pl(tape.tracks.length,"track")+'</span></span>'
+      '<span class="tape-stats" data-tape-stats="'+tape.id+'"><span>▶ '+pl(tape.plays,"play")+'</span><span>⬇ '+pl(tape.downloads,"download")+'</span><span>'+pl(tape.tracks.length,"track")+'</span>'+(tape.priceCents?'<span>'+money(tape.priceCents)+' download</span>':'')+'</span>'
       + reactRowHTML(tape) + '</span>';
     btn.addEventListener("click", function(ev){ if(ev.target.closest && ev.target.closest("[data-artist]")) return; if(ev.target.closest && ev.target.closest("[data-react-row]")) return; if(btn._artistInline){ btn._artistInline(); return; } openTapePage(tape.id); });
     return btn;
@@ -2229,6 +2278,11 @@
       wallFollowState = isFollowing;
       html += '<p class="artist-follow-stats"><span><b data-followers-count>'+exactNum(followers)+'</b> '+(followers===1?'follower':'followers')+'</span><span><b data-following-count>'+exactNum(following)+'</b> following</span></p>';
       if(!isOwnArtist) html += '<p style="margin:12px 0 0"><button class="btn '+(isFollowing?'btn-outline':'btn-orange')+' small" type="button" data-follow-btn="1">'+(isFollowing?'✓ Following':'Follow')+'</button></p>';
+      if(!isOwnArtist && p.type==="artist" && paymentsEnabled && p.payoutsReady){
+        html += isSupporter(p.handle)
+          ? '<p style="margin:12px 0 0"><span class="btn btn-outline small" aria-disabled="true">✓ Supporting — $5/mo</span> <span style="color:var(--muted);font-size:13.5px">Downloads of this artist\'s paid tapes are unlocked for you.</span></p>'
+          : '<p style="margin:12px 0 0"><button class="btn btn-orange small" type="button" data-support-btn="1">Support — $5/mo</button> <span style="color:var(--muted);font-size:13.5px">Unlock downloads of this artist\'s paid tapes and back them monthly.</span></p>';
+      }
       if(!isOwnArtist && currentUser){
         html += '<p style="margin:10px 0 0;font-size:13.5px">'
           + '<button type="button" class="link-btn" data-report-type="user" data-report-id="'+esc(p.handle)+'" data-report-label="user '+esc(p.handle)+'">Report user</button>'
@@ -2255,6 +2309,9 @@
       }
       wrap.querySelectorAll("[data-follow-btn]").forEach(function(b){
         b.addEventListener("click", function(){ toggleFollow(handle); });
+      });
+      wrap.querySelectorAll("[data-support-btn]").forEach(function(b){
+        b.addEventListener("click", function(){ supportArtist(p.handle); });
       });
       // The wall lives under the tapes on every profile.
       var wallDiv = document.createElement("div");
@@ -2508,6 +2565,7 @@
   }
   function downloadTrack(tape, track){
     if(tape.downloadsDisabled){ toast("Downloads are turned off for this tape — stream only."); return; }
+    if(tape.priceCents && !ownsTape(tape)){ buyTape(tape); return; }
     // Downloads need a signed-in account — guests get the
     // create-account popup instead, same as liking and commenting.
     if(!getToken()){ showAuthPrompt(); return; }
@@ -2543,6 +2601,7 @@
     // create-account popup instead, same as liking and commenting.
     if(!isLive(tape)) return;
     if(tape.downloadsDisabled){ toast("Downloads are turned off for this tape — stream only."); return; }
+    if(tape.priceCents && !ownsTape(tape)){ buyTape(tape); return; }
     if(!getToken()){ showAuthPrompt(); return; }
     api("/api/tapes/"+tape.id+"/download", { method:"POST", body: JSON.stringify({}) }).then(function(r){
       if(r && r.status===200 && r.data && r.data.ok){
@@ -3287,10 +3346,14 @@
       + '<div class="tape-page-head"><div class="tape-page-cover">'+coverHTML(tape)+'</div>'
       + '<div style="min-width:0;flex:1 1 280px"><h2 id="tape-h">'+esc(tape.title)+'</h2>'
       + '<div class="tape-page-meta"><a href="/artist/'+esc((tape.handle||"").replace(/^@/,""))+'" data-artist="'+esc(tape.handle)+'" class="artist-link">'+artistAvatarHTML(tape)+esc(tape.artist)+'</a> ('+esc(tape.handle)+')<br>'+esc(tape.genre)+(tape.dj? ' · Hosted by '+esc(tape.dj):'')+(tape.city? ' · '+esc(tape.city):'')+'</div>'
-      + '<p class="tape-page-stats" id="tapePageStats">'+pl(tape.plays,"play")+" · "+pl(tape.downloads,"download")+" · "+pl(tape.tracks.length,"track")+(tape.downloadsDisabled ? " · Stream only" : " · Free with account")+'</p>'
+      + '<p class="tape-page-stats" id="tapePageStats">'+pl(tape.plays,"play")+" · "+pl(tape.downloads,"download")+" · "+pl(tape.tracks.length,"track")+(tape.downloadsDisabled ? " · Stream only" : (tape.priceCents ? " · Stream free · "+money(tape.priceCents)+" download" : " · Free with account"))+'</p>'
       + '<div class="tape-page-actions">'
       + '<button class="btn btn-orange" id="tapePagePlayAll" type="button"'+(live?"":" disabled")+'>▶ Play All</button>'
-      + (isLive(tape) && !tape.downloadsDisabled ? '<button class="btn btn-outline" id="tapePageDownloadAll" type="button">⬇ Download All</button>' : (isLive(tape) ? '<span class="btn btn-outline" aria-disabled="true">Stream only</span>' : ''))
+      + (isLive(tape) && !tape.downloadsDisabled && tape.priceCents && !ownsTape(tape)
+          ? (paymentsEnabled && tape.payoutsReady
+              ? '<button class="btn btn-orange" id="tapePageBuy" type="button">Buy Download — '+money(tape.priceCents)+'</button>'
+              : '<span class="btn btn-outline" aria-disabled="true">'+money(tape.priceCents)+' download — coming soon</span>')
+          : (isLive(tape) && !tape.downloadsDisabled ? '<button class="btn btn-outline" id="tapePageDownloadAll" type="button">⬇ Download All</button>' : (isLive(tape) ? '<span class="btn btn-outline" aria-disabled="true">Stream only</span>' : '')))
       + (isLive(tape) ? '<button class="btn btn-outline" id="tapePageAddPlaylist" type="button">＋ Add to playlist</button>' : '')
       + '</div></div></div>';
     if(tape.desc) html += '<p style="color:var(--muted);margin:16px 0 0">'+esc(tape.desc)+'</p>';
@@ -3309,7 +3372,8 @@
       pb.addEventListener("click", function(){ playQueue = null; playlistQueue = null; playTrack(tape, track, idx); });
       var dl = document.createElement("button"); dl.type="button"; dl.className="icon-btn dl";
       if(tape.downloadsDisabled){ dl.textContent="Stream only"; dl.disabled=true; }
-      else { dl.textContent="⬇ Free"; dl.disabled=!live; dl.addEventListener("click", function(){ downloadTrack(tape, track); }); }
+      else if(tape.priceCents && !ownsTape(tape)){ dl.textContent="Buy "+money(tape.priceCents); dl.disabled=!live || !(paymentsEnabled && tape.payoutsReady); dl.addEventListener("click", function(){ buyTape(tape); }); }
+      else { dl.textContent=tape.priceCents ? "⬇ Download" : "⬇ Free"; dl.disabled=!live; dl.addEventListener("click", function(){ downloadTrack(tape, track); }); }
       var ab = document.createElement("button"); ab.type="button"; ab.className="icon-btn"; ab.textContent="＋"; ab.title="Add to playlist"; ab.setAttribute("aria-label", "Add "+track.title+" to a playlist"); ab.setAttribute("data-add-to-playlist", tape.id+":"+idx); ab.disabled=!live;
       ab.addEventListener("click", function(){ openPlaylistPicker(tape.id, idx); });
       li.appendChild(pb); li.appendChild(dl); li.appendChild(ab); ol.appendChild(li);
@@ -3324,6 +3388,8 @@
     });
     var da = $("tapePageDownloadAll");
     if(da) da.addEventListener("click", function(){ downloadAll(tape); });
+    var buyBtn = $("tapePageBuy");
+    if(buyBtn) buyBtn.addEventListener("click", function(){ buyTape(tape); });
     var ap = $("tapePageAddPlaylist");
     if(ap) ap.addEventListener("click", function(){ openPlaylistPicker(tape.id, "all"); });
     // Fan options, in this order on the tape page: thumbs up, thumbs
@@ -3585,6 +3651,7 @@
     form.append("city", $("fCity").value.trim()); form.append("desc", $("fDesc").value.trim());
     form.append("cashtag", normCashtag($("fCashtag").value));
     form.append("downloadsDisabled", ($("fDownloads") && $("fDownloads").value === "off") ? "1" : "0");
+    if($("fPrice") && $("fPrice").value) form.append("price", $("fPrice").value);
     var upEmail = $("fEmail") ? $("fEmail").value.trim() : "";
     if(upEmail) form.append("email", upEmail);
     if($("fPromo") && $("fPromo").checked) form.append("promoOptIn", "1");
@@ -4006,6 +4073,7 @@
     $("eCashtag").value = t.cashtag || "";
     $("eDesc").value = t.desc || "";
     $("eDownloads").value = t.downloadsDisabled ? "off" : "on";
+    if($("ePrice")) $("ePrice").value = t.priceCents ? (t.priceCents/100).toFixed(2) : "";
     $("eCover").value = "";
     $("eRemoveCover").checked = false;
     $("eCoverNow").textContent = t.cover ? "Current cover is on the tape — leave the file blank to keep it." : "No cover art on this tape yet.";
@@ -4042,6 +4110,7 @@
     fd.append("city", $("eCity").value.trim()); fd.append("desc", $("eDesc").value.trim());
     fd.append("cashtag", $("eCashtag").value.trim());
     fd.append("downloadsDisabled", $("eDownloads").value === "off" ? "1" : "0");
+    fd.append("price", ($("ePrice") && $("ePrice").value) ? $("ePrice").value : "0");
     document.querySelectorAll("#eTracks .e-track-title").forEach(function(inp){ fd.append("trackTitles", inp.value.trim()); });
     editRemovedIdx.forEach(function(i){ fd.append("removeTracks", String(i)); });
     if($("eRemoveCover").checked) fd.append("removeCover", "1");
@@ -4187,6 +4256,11 @@
     html += '<div id="playlistList">' + playlistLibraryHTML() + '</div></div>';
     if(p.type==="artist"){
       var tag = normCashtag(p.cashtag);
+      html += '<div class="form-card" style="margin-top:16px"><h3 style="font-family:\'Anton\',sans-serif;font-size:19px;margin:0 0 8px;text-transform:uppercase">Payouts — sell your music</h3>';
+      if(!paymentsEnabled) html += '<p style="margin:0;color:var(--muted)">Paid downloads and the $5/mo supporter tier are coming soon. You will keep a flat 75% of every sale.</p>';
+      else if(p.payoutsReady) html += '<p style="margin:0 0 10px">✓ Payouts are set up. Set a download price on any tape in Edit, and fans can buy it or support you for $5/mo. You keep a flat 75% of every sale, paid to your bank by Stripe.</p><div class="mt-actions"><button class="btn btn-outline small" type="button" data-setup-payouts="1">Update payout info</button></div>';
+      else html += '<p style="margin:0 0 10px;color:var(--muted)">Connect your bank through Stripe to sell paid downloads and take $5/mo supporters. You keep a flat 75% of every sale — Get Raw takes 25% and covers card fees.</p><div class="mt-actions"><button class="btn btn-orange small" type="button" data-setup-payouts="1">Set up payouts</button></div>';
+      html += '</div>';
       html += '<div class="form-card" style="margin-top:16px"><h3 style="font-family:\'Anton\',sans-serif;font-size:19px;margin:0 0 8px;text-transform:uppercase">Cash App donations</h3>';
       if(tag) html += '<p style="margin:0 0 10px">Fans see this Donate button on your profile and on every published tape — it links straight to your Cash App, and donations go directly to you.</p><p style="margin:0 0 12px"><a class="btn small" href="'+cashUrl(tag)+'" target="_blank" rel="noopener" style="background:#00D632;border-color:#00D632;color:#06281A">Donate — Cash App '+esc(tag)+'</a></p>';
       else html += '<p style="margin:0 0 10px;color:var(--muted)">Add your Cash App $cashtag and fans get a Donate button on your profile and your published tapes, linking straight to your Cash App. Donations go directly to you — Get Raw never touches the money.</p>';
@@ -4335,6 +4409,7 @@
         });
       });
     });
+    wrap.querySelectorAll("[data-setup-payouts]").forEach(function(b){ b.addEventListener("click", setupPayouts); });
     wrap.querySelectorAll("[data-save-cashtag]").forEach(function(b){
       b.addEventListener("click", function(){
         var inp = $("profileCashtag");
@@ -4497,9 +4572,32 @@
   }, 1000);
 
   /* ---------- Boot: load the shared feed, restore my login if I have one ---------- */
+  function handlePaymentReturn(){
+    try{
+      var q = new URLSearchParams(window.location.search);
+      var msg = null;
+      if(q.get("purchase")==="success") msg = "Purchase complete — download unlocked. Thank you for supporting the artist.";
+      else if(q.get("purchase")==="cancelled") msg = "Checkout cancelled — nothing was charged.";
+      else if(q.get("support")==="success") msg = "You're a supporter now — paid downloads from this artist are unlocked.";
+      else if(q.get("support")==="cancelled") msg = "Checkout cancelled — nothing was charged.";
+      else if(q.get("payouts")==="return") msg = "Payout setup saved — checking your status…";
+      else if(q.get("payouts")==="refresh") msg = "Payout setup link expired — tap Set up payouts to get a fresh one.";
+      var wasPayoutReturn = q.get("payouts")==="return";
+      if(msg){
+        toast(msg);
+        q.delete("purchase"); q.delete("support"); q.delete("payouts");
+        var rest = q.toString();
+        window.history.replaceState(null, "", window.location.pathname + (rest ? "?"+rest : ""));
+      }
+      if(wasPayoutReturn){
+        api("/api/payments/connect/status").then(function(){ return refreshMe(); }).then(function(){ renderAll(); });
+      }
+    }catch(e){}
+  }
   function boot(){
     renderAll();
     showPage(pageFromPath(), false);
+    loadPaymentsConfig().then(function(){ renderAll(); });
     refreshFeed().then(function(ok){
       if(ok){ return refreshMe(); }
       loadCache();
@@ -4508,6 +4606,7 @@
     }).then(function(){
       loadTrenches();
       renderAll();
+      handlePaymentReturn();
       // Opened from the app (?app=1) and already signed in in this
       // browser: offer the return-to-app button right away instead of
       // making them sign in again.
