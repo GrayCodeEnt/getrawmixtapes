@@ -517,6 +517,14 @@
     <div id="globalSearchResults" class="global-search-results" hidden></div>
   </div>
 </header>
+<div id="testerBanner" style="background:#F25F2D;color:#0D0D0D;padding:12px 16px;text-align:center;font-weight:600">
+  <span>📱 Android testers wanted — get the Get Raw Mixtapes app before launch.</span>
+  <form id="testerForm" style="display:inline-flex;gap:8px;margin-left:10px;flex-wrap:wrap;justify-content:center">
+    <input id="testerEmail" type="email" required placeholder="Gmail on your Android" style="padding:9px 12px;border-radius:8px;border:0;min-width:220px">
+    <button type="submit" style="background:#0D0D0D;color:#EDEDED;border:0;padding:9px 16px;border-radius:8px;font-weight:700;cursor:pointer">Join the test</button>
+  </form>
+  <span id="testerMsg" role="status"></span>
+</div>
 
 <div id="apiBanner" role="status" style="display:none;background:#7A2E0E;color:#FFF3EC;text-align:center;padding:10px 14px;font-size:14.5px;font-weight:600">Get Raw is offline right now — you're seeing your saved copy. Logins and uploads need the connection, so try again in a bit.</div>
 
@@ -4614,6 +4622,24 @@
     });
   }
   boot();
+})();
+</script>
+<script>
+(function(){
+  var form=document.getElementById("testerForm"); if(!form) return;
+  if(localStorage.getItem("getraw_tester_joined")){ document.getElementById("testerBanner").style.display="none"; return; }
+  form.addEventListener("submit",function(e){
+    e.preventDefault();
+    var email=document.getElementById("testerEmail").value.trim();
+    var base=localStorage.getItem("getraw_api_base")||"https://api.getrawmixtapes.com";
+    fetch(base+"/api/testers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:email})})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if(d.ok){ localStorage.setItem("getraw_tester_joined","1");
+          document.getElementById("testerBanner").innerHTML="You're in — watch your Gmail for the install link. Appreciate you."; }
+        else document.getElementById("testerMsg").textContent=d.error||"Try again.";
+      }).catch(function(){ document.getElementById("testerMsg").textContent="Couldn't reach the server — try again."; });
+  });
 })();
 </script>
 </body>
